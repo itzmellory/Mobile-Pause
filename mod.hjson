@@ -1,0 +1,20 @@
+name: "mobile-pause"
+displayName: "Mobile Pause"
+subtitle: "Pause and screenshot buttons for the mobile HUD"
+author: "Mellory"
+main: "mobilepause.MobilePause"
+repo: "itzmellory/MobilePause"
+version: "@version@"
+minGameVersion: "@minGameVersion@"
+java: true
+hidden: true
+description:
+    '''
+    Adds a working pause button and a map screenshot button to the mobile HUD.
+
+    The buttons use the same style as the Command button, sit right above it on the same surface, and rise together with it when the build cancel bar or command mode appears.
+
+    Pause works while you play alone or host a game, exactly like the desktop pause key. Screenshots can be saved to a folder of your choice.
+
+    GLORY TO VI!
+    '''
