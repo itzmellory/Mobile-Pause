@@ -7,6 +7,7 @@ import arc.scene.ui.Image;
 import arc.scene.ui.TextButton;
 import arc.scene.ui.layout.Table;
 import mobilepause.Prefs;
+import mobilepause.shot.TiledShot;
 import mindustry.Vars;
 import mindustry.core.GameState.State;
 import mindustry.game.EventType.WorldLoadEvent;
@@ -29,7 +30,7 @@ public class HudButtons{
         stack.clear();
         stack.bottom().left();
         if(Core.settings.getBool(Prefs.screenshot, true)){
-            stack.button(Core.bundle.get("mobilepause.screenshot"), Icon.image, Styles.clearTogglet, () -> Vars.renderer.takeMapScreenshot()).width(width).height(height).margin(margin).row();
+            stack.button(Core.bundle.get("mobilepause.screenshot"), Icon.image, Styles.clearTogglet, TiledShot::take).width(width).height(height).margin(margin).row();
         }
         if(Core.settings.getBool(Prefs.pause, true) && !Vars.net.client()){
             stack.button(Core.bundle.get("mobilepause.pause"), Icon.pause, Styles.clearTogglet, HudButtons::togglePause).width(width).height(height).margin(margin).checked(button -> Vars.state.isPaused()).disabled(button -> Vars.state.isCampaign() && Vars.state.afterGameOver).update(HudButtons::refresh).row();
