@@ -11,6 +11,7 @@ public class PauseSettings{
             table.pref(new HeaderSetting());
             table.pref(new ToggleSetting(Prefs.pause, "mobilepause.pause.name", "mobilepause.pause.desc", value -> HudButtons.rebuild()));
             table.pref(new ToggleSetting(Prefs.screenshot, "mobilepause.screenshot.name", "mobilepause.screenshot.desc", value -> HudButtons.rebuild()));
+            table.pref(new ToggleSetting(Prefs.tiled, "mobilepause.tiled.name", "mobilepause.tiled.desc", value -> {}));
             table.pref(new FolderSetting());
         });
     }
