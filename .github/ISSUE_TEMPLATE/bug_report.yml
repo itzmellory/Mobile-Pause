@@ -1,0 +1,42 @@
+name: Bug report
+description: A button is missing, misplaced, or does not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Mobile Pause version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Mindustry build
+      placeholder: "159"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS
+        - Desktop
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshot
