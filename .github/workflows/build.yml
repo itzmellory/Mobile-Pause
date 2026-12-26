@@ -1,0 +1,29 @@
+name: Build
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "version=$(grep '^modVersion=' gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/build
+        with:
+          version: ${{ steps.meta.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MobilePause-${{ steps.meta.outputs.version }}-${{ github.sha }}
+          path: build/libs/MobilePause.jar
+          if-no-files-found: error
+          retention-days: 14
