@@ -5,7 +5,7 @@ version="${2:?usage: verify-jar.sh <jar> <version>}"
 test -f "$jar_path"
 entries="$(unzip -Z1 "$jar_path")"
 fail=0
-for required in mod.hjson icon.png classes.dex mobilepause/MobilePause.class mobilepause/ui/HudButtons.class sprites/ui/settings.png bundles/bundle.properties bundles/bundle_ru.properties; do
+for required in mod.hjson icon.png classes.dex mobilepause/MobilePause.class mobilepause/ui/HudButtons.class mobilepause/shot/TiledShot.class mobilepause/shot/PngStream.class sprites/ui/settings.png bundles/bundle.properties bundles/bundle_ru.properties; do
   if ! grep -qx "$required" <<<"$entries"; then
     echo "::error::missing entry in jar: $required"
     fail=1
