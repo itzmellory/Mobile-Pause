@@ -1,0 +1,56 @@
+name: Release
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: meta
+        run: |
+          version="$(grep '^modVersion=' gradle.properties | cut -d= -f2)"
+          tag="v$version"
+          git fetch --tags --force
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tag $tag already exists. Bump modVersion in gradle.properties to publish a new release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - if: steps.meta.outputs.exists == 'false'
+        uses: ./.github/actions/build
+        with:
+          version: ${{ steps.meta.outputs.version }}
+      - if: steps.meta.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha256sum build/libs/MobilePause.jar | awk '{print $1}' > build/libs/MobilePause.jar.sha256
+          flags=""
+          if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
+            flags="--prerelease"
+          fi
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            build/libs/MobilePause.jar \
+            build/libs/MobilePause.jar.sha256 \
+            --target "${{ github.sha }}" \
+            --title "Mobile Pause ${{ steps.meta.outputs.version }}" \
+            --generate-notes \
+            $flags
