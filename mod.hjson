@@ -3,7 +3,7 @@ displayName: "Mobile Pause"
 subtitle: "Pause and screenshot buttons for the mobile HUD"
 author: "Mellory"
 main: "mobilepause.MobilePause"
-repo: "itzmellory/MobilePause"
+repo: "itzmellory/Mobile-Pause"
 version: "@version@"
 minGameVersion: "@minGameVersion@"
 java: true
