@@ -1,0 +1,25 @@
+name: Build Mobile Pause
+description: Builds the desktop and Android compatible jar and verifies its contents
+inputs:
+  version:
+    description: Mod version expected inside the jar
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    - name: Install Android build tools
+      shell: bash
+      run: echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34"
+    - uses: gradle/actions/setup-gradle@v4
+    - name: Build
+      shell: bash
+      run: |
+        chmod +x ./gradlew
+        ./gradlew --no-daemon clean deploy
+    - name: Verify jar
+      shell: bash
+      run: bash ./scripts/verify-jar.sh build/libs/MobilePause.jar "${{ inputs.version }}"
