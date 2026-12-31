@@ -1,9 +1,7 @@
 package mobilepause.shot;
 import arc.Core;
+import arc.Events;
 import arc.files.Fi;
-import arc.graphics.Color;
-import arc.graphics.g2d.Draw;
-import arc.graphics.gl.FrameBuffer;
 import arc.util.Log;
 import arc.util.ScreenUtils;
 import arc.util.Time;
@@ -14,11 +12,13 @@ import java.util.concurrent.Future;
 import mobilepause.Prefs;
 import mindustry.Vars;
 import mindustry.core.GameState.State;
+import mindustry.game.EventType.Trigger;
 import mindustry.graphics.Lod;
 public class TiledShot{
-    private static boolean running;
+    private static boolean hooked;
+    private static Job job;
     public static void take(){
-        if(running) return;
+        if(job != null) return;
         long w = (long)Vars.world.width() * Vars.tilesize;
         long h = (long)Vars.world.height() * Vars.tilesize;
         long memory = w * h * 4 / 1024 / 1024;
@@ -28,54 +28,85 @@ public class TiledShot{
             Vars.renderer.takeMapScreenshot();
             return;
         }
-        new Job((int)w, (int)h).start();
+        hook();
+        job = new Job((int)w, (int)h);
+        job.start();
+    }
+    private static void hook(){
+        if(hooked) return;
+        hooked = true;
+        Events.run(Trigger.preDraw, () -> {
+            if(job != null) job.aim();
+        });
+        Events.run(Trigger.postDraw, () -> {
+            if(job != null) job.grab();
+        });
+        Events.run(Trigger.update, () -> {
+            if(job != null && Vars.state.isMenu()) job.fail(new IllegalStateException("The game was closed during the screenshot"));
+        });
     }
     private static class Job{
-        private final int w, h, tile, cols, rows, stride;
+        private final int w, h, tileW, tileH, cols, rows, stride;
         private final Fi file;
         private final ExecutorService writer = Executors.newSingleThreadExecutor();
         private PngStream png;
-        private FrameBuffer buffer;
         private Future<?> pending;
         private byte[] band;
         private int bandRows;
         private int col, row;
-        private boolean wasPlaying;
+        private boolean wasPlaying, armed, done;
+        private float camX, camY;
         Job(int w, int h){
             this.w = w;
             this.h = h;
-            this.tile = Math.max(256, Math.min(Vars.mobile ? 1024 : 2048, Vars.maxTextureSize));
-            this.cols = (w + tile - 1) / tile;
-            this.rows = (h + tile - 1) / tile;
+            this.tileW = Math.max(256, Core.graphics.getBackBufferWidth());
+            this.tileH = Math.max(256, Core.graphics.getBackBufferHeight());
+            this.cols = (w + tileW - 1) / tileW;
+            this.rows = (h + tileH - 1) / tileH;
             this.stride = 1 + w * 3;
             Vars.screenshotDirectory.mkdirs();
             this.file = Vars.screenshotDirectory.child("screenshot-" + Time.millis() + ".png");
         }
         void start(){
-            running = true;
             try{
+                camX = Core.camera.position.x;
+                camY = Core.camera.position.y;
                 png = new PngStream(file.write(false), w, h);
-                buffer = new FrameBuffer(tile, tile);
                 nextBand();
                 wasPlaying = !Vars.net.client() && Vars.state.is(State.playing);
                 if(wasPlaying){
                     Vars.state.set(State.paused);
                 }
+                Lod.disable = true;
+                Vars.renderer.drawWeather = false;
                 Vars.ui.loadfrag.show(Core.bundle.get("mobilepause.shot.progress"));
                 Vars.ui.loadfrag.showProgressBar();
                 Vars.ui.loadfrag.setProgress(0f);
-                Core.app.post(this::step);
+                armed = true;
             }catch(Throwable error){
                 fail(error);
             }
         }
         private void nextBand(){
-            bandRows = Math.min(tile, h - row * tile);
+            bandRows = Math.min(tileH, h - row * tileH);
             band = new byte[bandRows * stride];
         }
-        private void step(){
+        void aim(){
+            if(!armed || done) return;
+            int x0 = col * tileW;
+            int y0 = row * tileH;
+            Core.camera.width = tileW;
+            Core.camera.height = tileH;
+            Core.camera.position.x = Vars.tilesize / 2f + x0 + tileW / 2f;
+            Core.camera.position.y = h + Vars.tilesize / 2f - y0 - tileH / 2f;
+            Vars.renderer.drawWeather = false;
+            Lod.disable = true;
+        }
+        void grab(){
+            if(!armed || done) return;
             try{
-                renderTile();
+                byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, tileW, tileH, true);
+                copy(pixels);
                 col++;
                 if(col == cols){
                     flushBand();
@@ -87,43 +118,18 @@ public class TiledShot{
                 }
                 Vars.ui.loadfrag.setProgress((row * cols + col) / (float)(rows * cols));
                 if(row >= rows){
+                    armed = false;
                     finish();
-                }else{
-                    Core.app.post(this::step);
                 }
             }catch(Throwable error){
                 fail(error);
             }
         }
-        private void renderTile() throws Exception{
-            int x0 = col * tile;
-            int y0 = row * tile;
-            int tw = Math.min(tile, w - x0);
-            float vpW = Core.camera.width, vpH = Core.camera.height, px = Core.camera.position.x, py = Core.camera.position.y;
-            byte[] pixels;
-            try{
-                Lod.disable = true;
-                Vars.disableUI = true;
-                Vars.renderer.drawWeather = false;
-                Core.camera.width = tile;
-                Core.camera.height = tile;
-                Core.camera.position.x = Vars.tilesize / 2f + x0 + tile / 2f;
-                Core.camera.position.y = h + Vars.tilesize / 2f - y0 - tile / 2f;
-                buffer.begin(Color.clear);
-                Vars.renderer.draw();
-                Draw.flush();
-                pixels = ScreenUtils.getFrameBufferPixels(0, 0, tile, tile, true);
-                buffer.end();
-            }finally{
-                Vars.disableUI = false;
-                Vars.renderer.drawWeather = true;
-                Lod.disable = false;
-                Core.camera.width = vpW;
-                Core.camera.height = vpH;
-                Core.camera.position.set(px, py);
-            }
+        private void copy(byte[] pixels){
+            int x0 = col * tileW;
+            int tw = Math.min(tileW, w - x0);
             for(int r = 0; r < bandRows; r++){
-                int source = r * tile * 4;
+                int source = r * tileW * 4;
                 int target = r * stride + 1 + x0 * 3;
                 for(int c = 0; c < tw; c++){
                     band[target++] = pixels[source];
@@ -145,6 +151,7 @@ public class TiledShot{
             });
         }
         private void finish() throws Exception{
+            done = true;
             if(pending != null){
                 pending.get();
             }
@@ -155,7 +162,9 @@ public class TiledShot{
             cleanup();
             Vars.ui.showInfoFade(Core.bundle.format("screenshot", file.toString()));
         }
-        private void fail(Throwable error){
+        void fail(Throwable error){
+            if(done) return;
+            done = true;
             Log.err(error);
             if(png != null){
                 png.abort();
@@ -165,11 +174,12 @@ public class TiledShot{
             Vars.ui.showException("@screenshot.error", error);
         }
         private void cleanup(){
-            running = false;
+            armed = false;
+            job = null;
             writer.shutdown();
-            if(buffer != null){
-                buffer.dispose();
-            }
+            Lod.disable = false;
+            Vars.renderer.drawWeather = true;
+            Core.camera.position.set(camX, camY);
             Vars.ui.loadfrag.hide();
             if(wasPlaying && Vars.state.is(State.paused)){
                 Vars.state.set(State.playing);
